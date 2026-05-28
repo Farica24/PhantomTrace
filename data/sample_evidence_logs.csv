@@ -1,0 +1,11 @@
+timestamp,source,user,event_type,action,target,details,ip_address
+2026-05-06 10:01:00,browser_history,student01,browser,visited,college.edu,Normal college website visit,192.168.1.12
+2026-05-06 10:05:00,browser_history,student01,browser,visited,scholarship-free-login.com,Free scholarship login verification page,192.168.1.12
+2026-05-06 10:06:00,browser_history,student01,browser,visited,malware-download.xyz,Unknown download site opened,192.168.1.12
+2026-05-06 10:07:00,file_monitor,student01,file,downloaded,update_security.exe,Unknown executable downloaded from browser,192.168.1.12
+2026-05-06 10:10:00,auth_log,student01,login,failed,student_portal,Failed login attempt,203.0.113.44
+2026-05-06 10:11:00,auth_log,student01,login,failed,student_portal,Invalid password attempt,203.0.113.44
+2026-05-06 10:12:00,auth_log,student01,login,successful,student_portal,Successful login after failures,203.0.113.44
+2026-05-06 10:13:00,network_log,student01,network,connected,198.51.100.20,Unusual outbound beacon traffic,192.168.1.12
+2026-05-06 10:15:00,file_monitor,student01,file,accessed,passwords.xlsx,Sensitive password-related file accessed,192.168.1.12
+2026-05-06 10:20:00,file_monitor,student01,file,opened,assignment.docx,Normal document access,192.168.1.12

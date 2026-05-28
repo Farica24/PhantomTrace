@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PhantomTrace</title>
+    <meta http-equiv="refresh" content="5">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">PT</div>
+            <div>
+                <div class="brand-name">PhantomTrace</div>
+                <div class="brand-subtitle">Forensic Console</div>
+            </div>
+        </div>
+
+        <form class="upload-panel auth-panel" method="post" action="{{ url_for('login') }}">
+            <p class="form-title">Access Control</p>
+            <input name="username" type="text" placeholder="college_admin" value="{{ current_user if current_user != 'guest' else '' }}">
+            <select name="role">
+                <option value="admin" {% if current_role == "admin" %}selected{% endif %}>Admin</option>
+                <option value="investigator" {% if current_role == "investigator" %}selected{% endif %}>Investigator</option>
+                <option value="viewer" {% if current_role == "viewer" %}selected{% endif %}>Viewer</option>
+            </select>
+            <button type="submit">Switch Role</button>
+        </form>
+
+        <form class="upload-panel" method="post" enctype="multipart/form-data">
+            <label class="field-label" for="case_id">Case ID</label>
+            <input id="case_id" name="case_id" type="text" placeholder="PT-CASE-001">
+
+            <label class="field-label" for="investigator">Investigator</label>
+            <input id="investigator" name="investigator" type="text" placeholder="College Cybersecurity Cell">
+
+            <label class="field-label" for="asset">System / Asset</label>
+            <input id="asset" name="asset" type="text" placeholder="CS Lab PC-12">
+
+            <label class="field-label" for="department">Department</label>
+            <input id="department" name="department" type="text" placeholder="Computer Science">
+
+            <label class="field-label" for="logs">Evidence CSV Files</label>
+            <input id="logs" name="logs" type="file" multiple accept=".csv">
+
+            <label class="check-row">
+                <input type="checkbox" name="use_sample" {% if use_sample %}checked{% endif %}>
+                <span>Use sample incident evidence</span>
+            </label>
+
+            <button type="submit">Run Investigation</button>
+        </form>
+
+        <form class="upload-panel live-panel" method="post" action="{{ url_for('add_live_event') }}">
+            <p class="form-title">Live Evidence Console</p>
+            <label class="field-label" for="manual_timestamp">Timestamp</label>
+            <input id="manual_timestamp" name="manual_timestamp" type="datetime-local">
+
+            <div class="form-grid">
+                <label>
+                    <span>Event Type</span>
+                    <select name="manual_event_type">
+                        <option value="browser">browser</option>
+                        <option value="login">login</option>
+                        <option value="file">file</option>
+                        <option value="network">network</option>
+                    </select>
+                </label>
+                <label>
+                    <span>User</span>
+                    <input name="manual_user" type="text" placeholder="student01">
+                </label>
+            </div>
+
+            <label class="field-label" for="manual_action">Action</label>
+            <input id="manual_action" name="manual_action" type="text" placeholder="visited / failed / downloaded">
+
+            <label class="field-label" for="manual_target">Target</label>
+            <input id="manual_target" name="manual_target" type="text" placeholder="malware-download.xyz">
+
+            <label class="field-label" for="manual_details">Details</label>
+            <textarea id="manual_details" name="manual_details" rows="3" placeholder="Unknown executable downloaded from suspicious website"></textarea>
+
+            <label class="field-label" for="manual_ip">IP Address</label>
+            <input id="manual_ip" name="manual_ip" type="text" placeholder="203.0.113.44">
+
+            <button type="submit">Add to Live Feed</button>
+        </form>
+
+        <form method="post" action="{{ url_for('clear_live_feed') }}">
+            <button class="ghost-button" type="submit">Clear Live Feed</button>
+        </form>
+
+        <form class="upload-panel live-panel" method="post" action="{{ url_for('simulate_agent') }}">
+            <p class="form-title">Endpoint Agent Simulator</p>
+            <input name="asset" type="text" placeholder="CS-LAB-PC-12">
+            <button type="submit">Simulate Endpoint Event</button>
+        </form>
+         <div class="upload-panel live-panel">
+            <p class="form-title">Real-Time Monitor</p>
+            <p class="tiny-note">Auto-refreshes every 5 seconds and ingests new rows from:</p>
+            <code>{{ realtime_csv }}</code>
+            <p class="tiny-note">Last refresh imported {{ realtime_imported }} new event(s).</p>
+        </div>
+        <nav class="side-nav">
+            <a href="#overview">Overview</a>
+            <a href="#alerts">Alert Center</a>
+            <a href="#cases">Case Board</a>
+            <a href="#live-feed">Live Feed</a>
+            <a href="#timeline">Attack Timeline</a>
+            <a href="#iocs">IOCs</a>
+            <a href="#intel">Threat Intel</a>
+            <a href="#behavior">User Analytics</a>
+            <a href="#mitre">MITRE Mapping</a>
+            <a href="#graph">Evidence Graph</a>
+            <a href="#evidence">Evidence Table</a>
+            <a href="#report">Report</a>
+        </nav>
+    </aside>
+
+    <main class="main">
+        <section class="hero" id="overview">
+            <div>
+                <p class="eyebrow">Digital Forensics Command Center</p>
+                <h1>Reconstruct suspicious activity from scattered logs.</h1>
+                <p class="hero-copy">
+                    PhantomTrace analyzes browser, login, file, and network evidence to detect anomalies,
+                    correlate events, and generate an investigation timeline.
+                </p>
+                <div class="role-chip">Signed in as {{ current_user }} | {{ current_role|upper }}</div>
+            </div>
+            <div class="role-chip">Signed in as {{ current_user }} | {{ current_role|upper }}</div>
+            <div class="live-chip">LIVE MONITORING ACTIVE | refresh interval: 5 seconds</div>
+            <div class="threat-ring threat-{{ score.level|lower }}">
+                <span>{{ score.score }}%</span>
+                <small>{{ score.level }} RISK</small>
+            </div>
+        </section>
+
+        {% if warnings %}
+        <section class="warning-panel">
+            {% for warning in warnings %}
+                <p>{{ warning }}</p>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        <section class="metric-grid">
+            <article class="metric-card">
+                <span>Logs Processed</span>
+                <strong>{{ logs_processed }}</strong>
+            </article>
+            <article class="metric-card">
+                <span>Suspicious Events</span>
+                <strong>{{ suspicious_count }}</strong>
+            </article>
+            <article class="metric-card">
+                <span>High Risk Events</span>
+                <strong>{{ high_count }}</strong>
+            </article>
+            <article class="metric-card">
+                <span>Threat Level</span>
+                <strong class="risk-text risk-{{ score.level|lower }}">{{ score.level }}</strong>
+            </article>
+            <article class="metric-card">
+                <span>Timeline Confidence</span>
+                <strong>{{ confidence }}%</strong>
+            </article>
+        </section>
+
+        <section class="case-strip">
+            <div>
+                <span>Case</span>
+                <strong>{{ case_summary.case_id }}</strong>
+            </div>
+            <div>
+                <span>Investigator</span>
+                <strong>{{ case_summary.investigator }}</strong>
+            </div>
+            <div>
+                <span>Asset</span>
+                <strong>{{ case_summary.asset }}</strong>
+            </div>
+            <div>
+                <span>Department</span>
+                <strong>{{ case_summary.department }}</strong>
+            </div>
+        </section>
+
+        <section class="incident-summary">
+            <span>Incident Summary</span>
+            <p>{{ incident_summary }}</p>
+        </section>
+
+        <section class="two-column" id="alerts">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Real-Time Alert Center</h2>
+                    <span>{{ alert_rows|length }} alert(s)</span>
+                </div>
+                <div class="alert-list">
+                    {% for row in alert_rows[:6] %}
+                        <article class="alert-card">
+                            <div>
+                                <span class="badge risk-{{ row.severity|lower }}">{{ row.severity }}</span>
+                                <strong>{{ row.threat_type }}</strong>
+                                <p>{{ row.user }} | {{ row.asset }} | {{ row.target }}</p>
+                                <small>{{ row.reason }}</small>
+                            </div>
+                            <form method="post" action="{{ url_for('set_alert_status') }}">
+                                <input type="hidden" name="alert_key" value="{{ row.alert_key }}">
+                                <select name="status">
+                                    <option value="OPEN" {% if row.status == "OPEN" %}selected{% endif %}>OPEN</option>
+                                    <option value="TRIAGED" {% if row.status == "TRIAGED" %}selected{% endif %}>TRIAGED</option>
+                                    <option value="RESOLVED" {% if row.status == "RESOLVED" %}selected{% endif %}>RESOLVED</option>
+                                </select>
+                                <button type="submit">Update</button>
+                            </form>
+                        </article>
+                    {% else %}
+                        <p class="empty-state">No alerts generated yet.</p>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Response Playbook</h2>
+                    <span>Recommended workflow</span>
+                </div>
+                <div class="playbook">
+                    {% for row in playbook_rows %}
+                        <article class="playbook-step">
+                            <span>{{ row.phase }}</span>
+                            <strong>{{ row.action }}</strong>
+                            <p>Owner: {{ row.owner }}</p>
+                        </article>
+                    {% endfor %}
+                </div>
+            </article>
+        </section>
+
+        <section class="two-column">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Automated Response Simulation</h2>
+                    <span>Safe demo actions</span>
+                </div>
+                <form class="response-form" method="post" action="{{ url_for('response_action') }}">
+                    <select name="action_type">
+                        <option value="isolate_asset">Isolate affected asset</option>
+                        <option value="block_domain">Block suspicious domain</option>
+                        <option value="disable_account">Disable risky account</option>
+                        <option value="force_password_reset">Force password reset</option>
+                    </select>
+                    <input name="target" type="text" placeholder="CS-LAB-PC-12 / student01 / malware-download.xyz">
+                    <button type="submit">Record Response Action</button>
+                </form>
+                <div class="action-list">
+                    {% for row in response_action_rows[:5] %}
+                        <div class="action-item">
+                            <strong>{{ row.action_type }}</strong>
+                            <span>{{ row.target }} | {{ row.owner }} | {{ row.status }}</span>
+                        </div>
+                    {% else %}
+                        <p class="empty-state">No response actions recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Forensic Preservation & SIEM</h2>
+                    <span>Large-scale integrations</span>
+                </div>
+                <div class="integration-actions">
+                    <a class="download-link" href="{{ url_for('siem_export') }}">Export SIEM JSON</a>
+                    <form method="post" action="{{ url_for('preserve_case_evidence') }}">
+                        <input type="hidden" name="case_id" value="{{ case_summary.case_id }}">
+                        <button type="submit">Preserve Evidence Hash</button>
+                    </form>
+                </div>
+                <p class="empty-state">Exports create local demo artifacts that represent SIEM forwarding and chain-of-custody preservation.</p>
+            </article>
+        </section>
+
+        <section class="panel" id="cases">
+            <div class="panel-header">
+                <h2>Case Management Board</h2>
+                <span>{{ case_rows|length }} case(s)</span>
+            </div>
+            <div class="case-board">
+                {% for row in case_rows %}
+                    <article class="case-card">
+                        <div>
+                            <span>{{ row.case_id }}</span>
+                            <strong>{{ row.asset }}</strong>
+                            <p>{{ row.department }} | Investigator: {{ row.investigator }}</p>
+                        </div>
+                        <form method="post" action="{{ url_for('set_case_status') }}">
+                            <input type="hidden" name="case_id" value="{{ row.case_id }}">
+                            <select name="status">
+                                <option value="OPEN" {% if row.status == "OPEN" %}selected{% endif %}>OPEN</option>
+                                <option value="INVESTIGATING" {% if row.status == "INVESTIGATING" %}selected{% endif %}>INVESTIGATING</option>
+                                <option value="CONTAINED" {% if row.status == "CONTAINED" %}selected{% endif %}>CONTAINED</option>
+                                <option value="RESOLVED" {% if row.status == "RESOLVED" %}selected{% endif %}>RESOLVED</option>
+                            </select>
+                            <button type="submit">Save</button>
+                        </form>
+                    </article>
+                {% else %}
+                    <p class="empty-state">No cases created yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="panel" id="live-feed">
+            <div class="panel-header">
+                <h2>Live Evidence Feed</h2>
+                <span>{{ live_event_rows|length }} manual event(s)</span>
+            </div>
+            {% if live_event_rows %}
+                <div class="live-feed">
+                    {% for row in live_event_rows %}
+                        <article class="live-event">
+                            <div>
+                                <span class="live-time">{{ row.timestamp }}</span>
+                                <strong>{{ row.event_type }} / {{ row.action }}</strong>
+                                <p>{{ row.target }}</p>
+                            </div>
+                            <small>{{ row.user }} | {{ row.ip_address }}</small>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="empty-state">No real-time evidence entered yet. Add an event from the left console.</p>
+            {% endif %}
+        </section>
+
+        <section class="two-column">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Threat Analysis</h2>
+                </div>
+                {% if threat_chart %}
+                    {{ threat_chart|safe }}
+                {% else %}
+                    <p class="empty-state">No suspicious threat categories detected.</p>
+                {% endif %}
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Event Heatmap</h2>
+                </div>
+                {% if heatmap %}
+                    {{ heatmap|safe }}
+                {% else %}
+                    <p class="empty-state">No suspicious event heatmap available.</p>
+                {% endif %}
+            </article>
+        </section>
+
+        <section class="two-column" id="iocs">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Indicators of Compromise</h2>
+                    <span>Extracted automatically</span>
+                </div>
+                <div class="ioc-grid">
+                    <div class="ioc-box">
+                        <span>Suspicious URLs / Domains</span>
+                        {% for item in iocs.urls %}
+                            <code>{{ item }}</code>
+                        {% else %}
+                            <p class="empty-state">None found</p>
+                        {% endfor %}
+                    </div>
+                    <div class="ioc-box">
+                        <span>IP Addresses</span>
+                        {% for item in iocs.ips %}
+                            <code>{{ item }}</code>
+                        {% else %}
+                            <p class="empty-state">None found</p>
+                        {% endfor %}
+                    </div>
+                    <div class="ioc-box">
+                        <span>Files</span>
+                        {% for item in iocs.files %}
+                            <code>{{ item }}</code>
+                        {% else %}
+                            <p class="empty-state">None found</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Recommended Response</h2>
+                    <span>Action plan</span>
+                </div>
+                <ol class="recommendations">
+                    {% for recommendation in recommendations %}
+                        <li>{{ recommendation }}</li>
+                    {% endfor %}
+                </ol>
+            </article>
+        </section>
+
+        <section class="panel" id="intel">
+            <div class="panel-header">
+                <h2>Threat Intelligence Reputation</h2>
+                <span>{{ intel_rows|length }} lookup(s)</span>
+            </div>
+            <div class="intel-grid">
+                {% for row in intel_rows %}
+                    <article class="intel-card verdict-{{ row.verdict|lower }}">
+                        <span>{{ row.type }} | {{ row.verdict }}</span>
+                        <strong>{{ row.indicator }}</strong>
+                        <p>{{ row.reason }} | Confidence: {{ row.confidence }}%</p>
+                    </article>
+                {% else %}
+                    <p class="empty-state">No indicators available for threat-intel lookup.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="two-column" id="behavior">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>User Behavior Analytics</h2>
+                    <span>{{ behavior_rows|length }} user(s)</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Risk</th>
+                                <th>Score</th>
+                                <th>Suspicious</th>
+                                <th>External IPs</th>
+                                <th>Off-hour</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in behavior_rows %}
+                                <tr>
+                                    <td>{{ row.user }}</td>
+                                    <td><span class="badge risk-{{ row.risk|lower }}">{{ row.risk }}</span></td>
+                                    <td>{{ row.score }}</td>
+                                    <td>{{ row.suspicious_events }}</td>
+                                    <td>{{ row.external_ips }}</td>
+                                    <td>{{ row.off_hour_events }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="6">No behavior baseline available.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Predictive Risk Forecast</h2>
+                    <span>ML-assisted scoring</span>
+                </div>
+                <div class="forecast-list">
+                    {% for row in forecast_rows %}
+                        <article class="forecast-card">
+                            <span>{{ row.user }} | {{ row.forecast_score }}%</span>
+                            <strong>{{ row.prediction }}</strong>
+                        </article>
+                    {% else %}
+                        <p class="empty-state">No predictive forecast available.</p>
+                    {% endfor %}
+                </div>
+            </article>
+        </section>
+
+        <section class="panel" id="mitre">
+            <div class="panel-header">
+                <h2>MITRE ATT&CK Mapping</h2>
+                <span>{{ mitre_rows|length }} techniques</span>
+            </div>
+            <div class="mitre-grid">
+                {% for row in mitre_rows %}
+                    <article class="mitre-card">
+                        <span>{{ row.tactic }}</span>
+                        <strong>{{ row.technique_id }} - {{ row.technique }}</strong>
+                        <p>{{ row.threat_type }} | {{ row.events }} event(s)</p>
+                    </article>
+                {% else %}
+                    <p class="empty-state">No MITRE techniques mapped yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="panel" id="timeline">
+            <div class="panel-header">
+                <h2>Reconstructed Cyber Incident</h2>
+                <span>{{ timeline_rows|length }} linked steps</span>
+            </div>
+
+            {% if timeline_rows %}
+                <div class="timeline">
+                    {% for row in timeline_rows %}
+                        <article class="timeline-item">
+                            <div class="timeline-time">{{ row.time }}</div>
+                            <div class="timeline-body">
+                                <h3>{{ row.incident_step }}</h3>
+                                <p>{{ row.evidence }}</p>
+                            </div>
+                            <span class="badge risk-{{ row.risk_level|lower }}">{{ row.risk_level }}</span>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="empty-state">No reconstructed attack sequence is available.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" id="graph">
+            <div class="panel-header">
+                <h2>Evidence Correlation Graph</h2>
+            </div>
+            {% if graph_chart %}
+                {{ graph_chart|safe }}
+            {% else %}
+                <p class="empty-state">No suspicious evidence graph could be built yet.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Threat Type Summary</h2>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Threat Type</th>
+                            <th>Risk</th>
+                            <th>Events</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in summary_rows %}
+                            <tr>
+                                <td>{{ row["Threat Type"] }}</td>
+                                <td><span class="badge risk-{{ row.Risk|lower }}">{{ row.Risk }}</span></td>
+                                <td>{{ row.Events }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="3">No suspicious threat categories detected.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" id="evidence">
+            <div class="panel-header">
+                <h2>Processed Evidence</h2>
+                <span>{{ events_table|length }} records</span>
+            </div>
+            <div class="table-wrap evidence-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Time</th>
+                            <th>User</th>
+                            <th>Type</th>
+                            <th>Action</th>
+                            <th>Target</th>
+                            <th>Threat</th>
+                            <th>Risk</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in events_table %}
+                            <tr>
+                                <td>{{ row.event_id }}</td>
+                                <td>{{ row.timestamp }}</td>
+                                <td>{{ row.user }}</td>
+                                <td>{{ row.event_type }}</td>
+                                <td>{{ row.action }}</td>
+                                <td>{{ row.target }}</td>
+                                <td>{{ row.threat_type }}</td>
+                                <td><span class="badge risk-{{ row.risk_level|lower }}">{{ row.risk_level }}</span></td>
+                                <td>{{ row.detection_reason }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" id="report">
+            <div class="panel-header">
+                <h2>Final Investigation Report</h2>
+                <a class="download-link" href="{{ url_for('download_report') }}">Download report</a>
+            </div>
+            <pre class="report-box">{{ report }}</pre>
+        </section>
+    </main>
+</body>
+</html>

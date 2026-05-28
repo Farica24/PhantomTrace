@@ -1,0 +1,8 @@
+timestamp,source,user,event_type,action,target,details,ip_address
+2026-05-26 11:04:42,network_sensor,student01,network,connected,198.51.100.20,Unusual outbound beacon traffic,192.168.1.22
+2026-05-26 11:30:02,auth_log,student01,login,failed,student_portal,Failed login attempt from unfamiliar IP,203.0.113.44
+2026-05-26 11:30:05,endpoint_agent:CS-LAB-PC-12,student01,file,downloaded,security_update.exe,Unknown executable downloaded from suspicious website,192.168.1.22
+2026-05-26 11:30:07,auth_log,student01,login,failed,student_portal,Failed login attempt from unfamiliar IP,203.0.113.44
+2026-05-26 11:30:08,file_monitor,student01,file,accessed,passwords.xlsx,Sensitive password-related file accessed,192.168.1.22
+2026-05-26 11:30:09,endpoint_agent:CS-LAB-PC-12,student01,file,downloaded,security_update.exe,Unknown executable downloaded from suspicious website,192.168.1.22
+2026-05-26 11:30:10,auth_log,student01,login,failed,student_portal,Failed login attempt from unfamiliar IP,203.0.113.44
